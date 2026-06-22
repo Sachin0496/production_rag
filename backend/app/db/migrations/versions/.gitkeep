@@ -1,0 +1,3 @@
+# Generated migrations live here. Create the first one with:
+#   alembic revision --autogenerate -m "init"
+# The app also calls Base.metadata.create_all on startup for zero-config dev.

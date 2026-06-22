@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* Dark, developer-tool aesthetic. Tailwind v4 reads these as theme tokens. */
+@theme {
+  --color-bg: #0b0e14;
+  --color-panel: #131722;
+  --color-border: #232838;
+  --color-muted: #8b95a7;
+  --color-accent: #5b8def;
+  --color-accent-soft: #1c2740;
+}
+
+html,
+body {
+  background-color: var(--color-bg);
+  color: #e6e9ef;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--color-border);
+}

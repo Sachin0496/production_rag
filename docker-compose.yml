@@ -1,0 +1,84 @@
+# Full local stack: frontend + API + ingestion worker + Qdrant + Postgres + Redis.
+# `docker compose up` brings everything online; the API waits for its
+# dependencies via depends_on and retries connections on startup.
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: documind_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      # The browser reaches the API on the host port published by `backend`.
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: documind_backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      - qdrant
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+      - ./workdir:/app/workdir
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: documind_worker
+    env_file:
+      - .env
+    depends_on:
+      - qdrant
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+      - ./workdir:/app/workdir
+    command: celery -A app.workers.celery_app.celery worker --loglevel=info
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: documind_qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
+
+  postgres:
+    image: postgres:16
+    container_name: documind_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: documind
+      POSTGRES_PASSWORD: documind_password
+      POSTGRES_DB: documind_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: documind_redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  postgres_data:

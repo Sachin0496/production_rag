@@ -1,7 +1,7 @@
 """Embedding providers behind a single protocol, chosen by configuration.
 
 `LocalEmbeddings` runs a Sentence-Transformers model in-process (no API key,
-the default). `OpenAICompatibleEmbeddings` calls any OpenAI-compatible
+the default). `OpenAICompatibleEmbeddings` calls Azure OpenAI or an OpenAI-compatible
 `/embeddings` endpoint. Both are lazily initialised so importing this module is
 cheap and the heavy model only loads on first use.
 """
@@ -73,19 +73,37 @@ class LocalEmbeddings:
 class OpenAICompatibleEmbeddings:
     """Embeddings served by an OpenAI-compatible `/embeddings` endpoint."""
 
-    def __init__(self, model_name: str, dimension: int, base_url: str, api_key: str) -> None:
+    def __init__(
+        self,
+        model_name: str,
+        dimension: int,
+        base_url: str,
+        api_key: str,
+        *,
+        azure_api_version: str | None = None,
+    ) -> None:
         """Configure the client; connection is created lazily on first call."""
         self.model_name = model_name
         self.dimension = dimension
         self._base_url = base_url
         self._api_key = api_key
+        self._azure_api_version = azure_api_version
         self._client = None
 
     def _ensure_client(self):
         """Create and cache the OpenAI client on first access."""
-        if self._client is None:
-            from openai import OpenAI
+        if self._client is not None:
+            return self._client
 
+        from openai import AzureOpenAI, OpenAI
+
+        if self._azure_api_version is not None:
+            self._client = AzureOpenAI(
+                azure_endpoint=self._base_url,
+                api_key=self._api_key,
+                api_version=self._azure_api_version,
+            )
+        else:
             self._client = OpenAI(base_url=self._base_url, api_key=self._api_key)
         return self._client
 
@@ -116,7 +134,15 @@ def get_embeddings(settings: Settings | None = None) -> EmbeddingProvider:
     if _embeddings is not None:
         return _embeddings
     settings = settings or get_settings()
-    if settings.embedding_provider == "openai":
+    if settings.embedding_provider == "azure":
+        _embeddings = OpenAICompatibleEmbeddings(
+            model_name=settings.azure_openai_embedding_deployment,
+            dimension=settings.embedding_dim,
+            base_url=settings.azure_openai_endpoint,
+            api_key=settings.azure_openai_api_key.get_secret_value(),
+            azure_api_version=settings.azure_openai_api_version,
+        )
+    elif settings.embedding_provider == "openai":
         _embeddings = OpenAICompatibleEmbeddings(
             model_name=settings.embedding_model,
             dimension=settings.embedding_dim,

@@ -51,7 +51,7 @@ See [docs/architecture.md](docs/architecture.md) for detail.
 
 - **Backend:** FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Retrieval:** Qdrant, LangChain text splitters, Sentence-Transformers embeddings, cross-encoder reranker
-- **LLM:** any OpenAI-compatible endpoint (OpenAI, Groq, Ollama, or a custom gateway)
+- **LLM:** Azure OpenAI, OpenAI, Groq, Ollama, or a custom OpenAI-compatible gateway
 - **Async:** Celery + Redis for ingestion
 - **Infra:** Docker Compose (API, worker, Qdrant, PostgreSQL, Redis)
 
@@ -59,10 +59,11 @@ See [docs/architecture.md](docs/architecture.md) for detail.
 
 ## Provider configuration
 
-Everything LLM-related goes through one OpenAI-compatible client. Switch
-providers by changing three variables — no code changes:
+Configure the chat and embedding providers independently in `.env`. For an
+OpenAI-compatible chat endpoint, use the following settings.
 
 ```env
+LLM_PROVIDER=openai                        # openai, groq, ollama, or custom
 OPENAI_BASE_URL=https://your-endpoint/v1   # OpenAI, Groq, Ollama, or custom
 OPENAI_API_KEY=your_api_key
 LLM_MODEL=gpt-4o-mini
@@ -72,14 +73,42 @@ Embeddings default to a local Sentence-Transformers model
 (`BAAI/bge-small-en-v1.5`, 384-dim) so ingestion needs **no API key**. Set
 `EMBEDDING_PROVIDER=openai` to use an OpenAI-compatible `/embeddings` endpoint
 instead. If you change the embedding model, update `EMBEDDING_DIM` to match and
-re-create the Qdrant collection.
+use a new Qdrant collection, then re-ingest your repositories.
+
+### Azure OpenAI
+
+To use Azure chat with the default local embeddings, set the following values.
+Use your resource's HTTPS root and the deployment name from Azure. The SDK adds
+the deployment path and API version to each request.
+
+```env
+LLM_PROVIDER=azure
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
+AZURE_OPENAI_API_KEY=your_resource_key
+AZURE_OPENAI_API_VERSION=2024-10-21
+AZURE_OPENAI_CHAT_DEPLOYMENT=your-chat-deployment
+```
+
+To use Azure for ingestion and search, set the shared endpoint, key and API
+version above, then configure an embedding deployment. You can keep your
+existing chat provider and omit `AZURE_OPENAI_CHAT_DEPLOYMENT` in that case.
+
+```env
+EMBEDDING_PROVIDER=azure
+AZURE_OPENAI_EMBEDDING_DEPLOYMENT=your-embedding-deployment
+EMBEDDING_DIM=1536
+```
+
+The API version and dimension are examples. Choose a version supported by your
+resource and match the dimension to your deployment's output. Restart both
+the API and the ingestion worker after updating their environment.
 
 ---
 
 ## Quick start (Docker)
 
 ```bash
-cp .env.example .env          # then edit OPENAI_* for your LLM endpoint
+cp .env.example .env          # then configure your providers
 docker compose up --build
 ```
 

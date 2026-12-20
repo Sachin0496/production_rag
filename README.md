@@ -201,6 +201,42 @@ mypy app        # type-check
 
 ---
 
+## Evaluate retrieval with Ragas
+
+Measure how often saved `/chat` results cite the sources you expect. The scorer
+runs offline on labeled JSONL records. It uses no model, API key or database.
+Install Ragas in its own environment to keep the backend dependencies unchanged.
+
+```bash
+# From the repository root
+python -m venv evals/.venv
+source evals/.venv/bin/activate  # PowerShell users can run evals/.venv/Scripts/Activate.ps1
+python -m pip install -r evals/requirements.txt
+python evals/score_retrieval.py evals/example.jsonl
+python -m unittest discover -s evals
+```
+
+For your own run, save one JSON object per question. Copy the `sources` array
+from the response and add `question` and a nonempty `expected_sources` list.
+IDs must match exactly. Use the repository-relative `file_path` for files and
+the GitHub `url` for issues, pull requests, commits and releases. Extra response
+fields are ignored. The included example uses synthetic retrieval results.
+
+```json
+{"question":"Where is auth handled?","expected_sources":["app/auth.py"],"sources":[{"file_path":"app/auth.py"},{"file_path":"README.md"}]}
+```
+
+This example scores 0.5 precision and 1.0 recall. Ragas compares unique source
+IDs, so multiple chunks of the same file count once. Empty results score zero
+on both metrics. The JSON report lists missing and unexpected sources and
+averages each metric equally across questions. These scores measure source
+coverage and exclude answer quality and ranking.
+
+Ragas 0.4.4 warns that its ID-based metric imports will be removed in 1.0.
+Keep the evaluation dependency pinned until replacement metrics are available.
+
+---
+
 ## Database migrations
 
 The app creates tables on startup for zero-config dev. For production schema
@@ -225,8 +261,7 @@ alembic upgrade head
 
 ## Known limitations & roadmap
 
-- RAG evaluation (RAGAS/DeepEval), hybrid search, and auth are scoped for later;
-  the schema and payloads already leave room for them.
+- Answer-quality evaluation, hybrid search and authentication remain on the roadmap.
 - Ingestion indexes the default branch at clone time; it is not yet incremental.
 - Embedded Qdrant mode is single-process (local/demo); use the Qdrant server for
   the API + Celery worker running as separate processes.

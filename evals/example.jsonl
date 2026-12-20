@@ -1,0 +1,3 @@
+{"question":"Where are chat responses assembled?","expected_sources":["backend/app/generation/answer_builder.py"],"sources":[{"file_path":"backend/app/generation/answer_builder.py","start_line":33},{"file_path":"backend/app/generation/answer_builder.py","start_line":62},{"file_path":"README.md"}]}
+{"question":"Where are providers configured?","expected_sources":["backend/app/core/config.py",".env.example"],"sources":[{"file_path":"backend/app/core/config.py"}]}
+{"question":"Which issue requests Ragas evaluation?","expected_sources":["https://github.com/Sachin0496/production_rag/issues/2"],"sources":[]}

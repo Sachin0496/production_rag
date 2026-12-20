@@ -18,7 +18,7 @@ app/
   schemas/     Pydantic request/response DTOs
   ingestion/   clone + GitHub API -> load -> clean -> chunk -> embed -> store
   retrieval/   Qdrant vector store, retriever, cross-encoder reranker, filters
-  generation/  OpenAI-compatible LLM client, prompts, grounded answer builder
+  generation/  Azure OpenAI and OpenAI-compatible clients, prompts, grounded answers
   analysis/    maintenance, importance, issue triage, style, test discovery
   workers/     Celery app + ingestion task
   api/         dependency providers + route handlers
@@ -38,8 +38,8 @@ the pieces easy to fake in tests.
 3. **Chunk** — code is split with LangChain's language-aware recursive splitter;
    every chunk is located back in the source so `start_line`/`end_line` stay
    accurate for citations. Issue/PR/commit/release text is split as plain text.
-4. **Embed** — local Sentence-Transformers by default (no API key), or an
-   OpenAI-compatible endpoint.
+4. **Embed** — local Sentence-Transformers by default (no API key), an Azure
+   OpenAI deployment, or an OpenAI-compatible endpoint.
 5. **Store** — vectors + typed payloads to Qdrant; relational rows
    (files, issues, PRs, contributors, commits, releases, chunk pointers) to
    PostgreSQL.

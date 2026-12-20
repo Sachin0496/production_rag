@@ -3,25 +3,21 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-LLMProvider = Literal["openai", "groq", "ollama", "custom"]
-EmbeddingProvider = Literal["local", "openai"]
+LLMProvider = Literal["openai", "groq", "ollama", "custom", "azure"]
+EmbeddingProvider = Literal["local", "openai", "azure"]
 
 
 class Settings(BaseSettings):
-    """Strongly-typed view of every environment variable the backend reads.
-
-    All providers (custom endpoint, Groq, OpenAI, Ollama) talk through the same
-    OpenAI-compatible client, so switching providers is purely a matter of
-    pointing ``OPENAI_BASE_URL`` / ``OPENAI_API_KEY`` / ``LLM_MODEL`` elsewhere.
-    """
+    """Strongly-typed application settings for the API and ingestion worker."""
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
     # --- Application ---
@@ -39,6 +35,13 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     llm_max_tokens: int = 1024
     llm_temperature: float = 0.1
+
+    # --- Azure OpenAI (chat and embeddings can be selected independently) ---
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: SecretStr = SecretStr("")
+    azure_openai_api_version: str = ""
+    azure_openai_chat_deployment: str = ""
+    azure_openai_embedding_deployment: str = ""
 
     # --- Embeddings ---
     embedding_provider: EmbeddingProvider = "local"
@@ -91,6 +94,37 @@ class Settings(BaseSettings):
 
     # GitHub REST base; overridable for GitHub Enterprise.
     github_api_url: str = Field(default="https://api.github.com")
+
+    @model_validator(mode="after")
+    def validate_azure_openai(self) -> Self:
+        """Require only the deployments selected by the active providers."""
+        if self.llm_provider != "azure" and self.embedding_provider != "azure":
+            return self
+
+        required = {
+            "AZURE_OPENAI_ENDPOINT": self.azure_openai_endpoint,
+            "AZURE_OPENAI_API_KEY": self.azure_openai_api_key.get_secret_value(),
+            "AZURE_OPENAI_API_VERSION": self.azure_openai_api_version,
+        }
+        if self.llm_provider == "azure":
+            required["AZURE_OPENAI_CHAT_DEPLOYMENT"] = self.azure_openai_chat_deployment
+        if self.embedding_provider == "azure":
+            required["AZURE_OPENAI_EMBEDDING_DEPLOYMENT"] = self.azure_openai_embedding_deployment
+        missing = [name for name, value in required.items() if not value.strip()]
+        if missing:
+            raise ValueError(f"Missing Azure OpenAI settings: {', '.join(missing)}")
+
+        endpoint = urlsplit(self.azure_openai_endpoint)
+        if (
+            endpoint.scheme != "https"
+            or not endpoint.hostname
+            or endpoint.username is not None
+            or endpoint.path not in {"", "/"}
+            or endpoint.query
+            or endpoint.fragment
+        ):
+            raise ValueError("AZURE_OPENAI_ENDPOINT must be the HTTPS resource root")
+        return self
 
     @property
     def embedding_api_key(self) -> str:

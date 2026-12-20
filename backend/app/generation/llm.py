@@ -1,9 +1,4 @@
-"""Single OpenAI-compatible chat client used for every provider.
-
-Because OpenAI, Groq, Ollama, and custom gateways all expose the same
-`/chat/completions` contract, switching provider is purely configuration: point
-`OPENAI_BASE_URL` / `OPENAI_API_KEY` / `LLM_MODEL` at the desired backend.
-"""
+"""Lazy chat client for Azure OpenAI and OpenAI-compatible gateways."""
 
 from __future__ import annotations
 
@@ -20,18 +15,34 @@ class LLMClient:
     def __init__(self, settings: Settings) -> None:
         """Configure the client; the SDK connection is created lazily."""
         self._settings = settings
+        self._model = (
+            settings.azure_openai_chat_deployment
+            if settings.llm_provider == "azure"
+            else settings.llm_model
+        )
         self._client = None
 
     def _ensure_client(self):
         """Create and cache the OpenAI SDK client on first use."""
-        if self._client is None:
-            from openai import OpenAI
+        if self._client is not None:
+            return self._client
 
+        from openai import AzureOpenAI, OpenAI
+
+        settings = self._settings
+        if settings.llm_provider == "azure":
+            self._client = AzureOpenAI(
+                azure_endpoint=settings.azure_openai_endpoint,
+                api_key=settings.azure_openai_api_key.get_secret_value(),
+                api_version=settings.azure_openai_api_version,
+                timeout=settings.llm_timeout_seconds,
+            )
+        else:
             self._client = OpenAI(
-                base_url=self._settings.openai_base_url,
+                base_url=settings.openai_base_url,
                 # Some local gateways (e.g. Ollama) ignore the key but require a value.
-                api_key=self._settings.openai_api_key or "not-needed",
-                timeout=self._settings.llm_timeout_seconds,
+                api_key=settings.openai_api_key or "not-needed",
+                timeout=settings.llm_timeout_seconds,
             )
         return self._client
 
@@ -40,7 +51,7 @@ class LLMClient:
         client = self._ensure_client()
         try:
             response = client.chat.completions.create(
-                model=self._settings.llm_model,
+                model=self._model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},

@@ -83,8 +83,8 @@ cp .env.example .env          # then edit OPENAI_* for your LLM endpoint
 docker compose up --build
 ```
 
-This starts the API (`:8000`), the ingestion worker, Qdrant, PostgreSQL, and
-Redis. Tables and the Qdrant collection are created automatically on startup.
+This starts the frontend (`:3000`), API (`:8000`), ingestion worker, Qdrant,
+PostgreSQL, and Redis. Tables and the Qdrant collection are created automatically on startup.
 
 ```bash
 # 1. Ingest a repository (returns a repo_id; ingestion runs in the background)
@@ -116,7 +116,7 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# Point .env at local services, then:
+# Copy the root .env.example to backend/.env and point service URLs at localhost, then:
 uvicorn app.main:app --reload                 # API
 celery -A app.workers.celery_app.celery worker --loglevel=info   # worker
 

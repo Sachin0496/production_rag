@@ -13,6 +13,10 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
+
+# Allow the documented direct script invocation without installing the backend.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 # Configure a server-less environment BEFORE importing the app (settings cache).
 os.environ.setdefault("DATABASE_URL", "sqlite:///./e2e_smoke.db")

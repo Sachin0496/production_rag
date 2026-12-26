@@ -8,6 +8,10 @@ Usage (from the backend/ directory):
 from __future__ import annotations
 
 import sys
+from pathlib import Path
+
+# Allow the documented direct script invocation without installing the backend.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.core.constants import RepoStatus
 from app.db.init_db import create_all
